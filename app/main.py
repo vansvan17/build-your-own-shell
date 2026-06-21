@@ -285,10 +285,15 @@ def main():
             pids = run_pipeline(stages, background)
             if background and pids:
                 cmd = " ".join(parts)
-                JOBS.append({"id": NEXT_JOB_ID, "pids": pids, "cmd": cmd, "state": "Running"})
-                sys.stdout.write(f"[{NEXT_JOB_ID}] {pids[-1]}\n")
+                
+                if not JOBS:
+                    next_id = 1
+                else:
+                    next_id = max(job["id"] for job in JOBS) + 1
+                
+                JOBS.append({"id": next_id, "pids": pids, "cmd": cmd, "state": "Running"})
+                sys.stdout.write(f"[{next_id}] {pids[-1]}\n")
                 sys.stdout.flush()
-                NEXT_JOB_ID += 1
 
 
 if __name__ == "__main__":
