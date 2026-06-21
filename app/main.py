@@ -26,8 +26,15 @@ def update_jobs():
 def jobs_text():
     update_jobs()
     lines = []
-    for job in JOBS:
-        lines.append(f"[{job['id']}] Running {job['cmd']}\n")
+    for index, job in enumerate(JOBS):
+        if index == len(JOBS) - 1:
+            marker = "+"
+        elif index == len(JOBS) - 2:
+            marker = "-"
+        else:
+            marker = " "
+        status = "Running".ljust(24)
+        lines.append(f"[{job['id']}]{marker}  {status}{job['cmd']} &\n")
     return "".join(lines)
 
 
