@@ -11,6 +11,8 @@ NEXT_JOB_ID = 1
 
 def update_jobs():
     for job in JOBS:
+        if job["state"] != "Running":
+            continue
         alive = []
         for pid in job["pids"]:
             try:
@@ -20,7 +22,8 @@ def update_jobs():
             if done == 0:
                 alive.append(pid)
         job["pids"] = alive
-    JOBS[:] = [job for job in JOBS if job["pids"]]
+        if not alive:
+            job["state"] = "Done"
 
 
 def jobs_text():
@@ -33,8 +36,13 @@ def jobs_text():
             marker = "-"
         else:
             marker = " "
-        status = "Running".ljust(24)
-        lines.append(f"[{job['id']}]{marker}  {status}{job['cmd']} &\n")
+        status = job["state"]
+        if status == "Running":
+            suffix = f"{job['cmd']} &"
+        else:
+            suffix = job["cmd"]
+        lines.append(f"[{job['id']}]{marker}  {status}{' ' * 17}{suffix}\n")
+    JOBS[:] = [job for job in JOBS if job["state"] == "Running"]
     return "".join(lines)
 
 
@@ -250,7 +258,7 @@ def main():
             pids = run_pipeline(stages, background)
             if background and pids:
                 cmd = " ".join(parts)
-                JOBS.append({"id": NEXT_JOB_ID, "pids": pids, "cmd": cmd})
+                JOBS.append({"id": NEXT_JOB_ID, "pids": pids, "cmd": cmd, "state": "Running"})
                 sys.stdout.write(f"[{NEXT_JOB_ID}] {pids[-1]}\n")
                 sys.stdout.flush()
                 NEXT_JOB_ID += 1
