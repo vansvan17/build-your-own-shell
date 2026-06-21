@@ -244,6 +244,8 @@ def main():
             if background and pids:
                 cmd = " ".join(parts)
                 JOBS.append({"id": NEXT_JOB_ID, "pids": pids, "cmd": cmd})
+                sys.stdout.write(f"[{NEXT_JOB_ID}] {pids[-1]}\n")
+                sys.stdout.flush()
                 NEXT_JOB_ID += 1
 
 
