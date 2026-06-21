@@ -26,7 +26,29 @@ def update_jobs():
             job["state"] = "Done"
 
 
+def reap_jobs():
+    """Checks for Done jobs, prints them to stdout, and removes them."""
+    update_jobs()
+    to_remove = []
+    for index, job in enumerate(JOBS):
+        if job["state"] == "Done":
+            if index == len(JOBS) - 1:
+                marker = "+"
+            elif index == len(JOBS) - 2:
+                marker = "-"
+            else:
+                marker = " "
+            
+            # Print directly to stdout before the prompt appears
+            sys.stdout.write(f"[{job['id']}]{marker}  Done                    {job['cmd']}\n")
+            to_remove.append(job)
+    
+    for job in to_remove:
+        JOBS.remove(job)
+
+
 def jobs_text():
+    """Formats all jobs (Running and recently Done) for the `jobs` command."""
     update_jobs()
     lines = []
     for index, job in enumerate(JOBS):
@@ -36,12 +58,17 @@ def jobs_text():
             marker = "-"
         else:
             marker = " "
+            
         status = job["state"]
         if status == "Running":
             suffix = f"{job['cmd']} &"
+            spacing = " " * 17  # 7 chars + 17 = 24
         else:
             suffix = job["cmd"]
-        lines.append(f"[{job['id']}]{marker}  {status}{' ' * 17}{suffix}\n")
+            spacing = " " * 20  # 4 chars + 20 = 24
+            
+        lines.append(f"[{job['id']}]{marker}  {status}{spacing}{suffix}\n")
+        
     JOBS[:] = [job for job in JOBS if job["state"] == "Running"]
     return "".join(lines)
 
@@ -229,7 +256,7 @@ def run_single(parts):
 def main():
     global NEXT_JOB_ID
     while True:
-        update_jobs()
+        reap_jobs()
         sys.stdout.write("$ ")
         sys.stdout.flush()
         try:
