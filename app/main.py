@@ -3,7 +3,32 @@ import shlex
 import subprocess
 import sys
 
-BUILTINS = {"exit", "echo", "type", "pwd", "cd"}
+BUILTINS = {"exit", "echo", "type", "pwd", "cd", "jobs"}
+
+JOBS = []
+NEXT_JOB_ID = 1
+
+
+def update_jobs():
+    for job in JOBS:
+        alive = []
+        for pid in job["pids"]:
+            try:
+                done, _ = os.waitpid(pid, os.WNOHANG)
+            except ChildProcessError:
+                done = pid
+            if done == 0:
+                alive.append(pid)
+        job["pids"] = alive
+    JOBS[:] = [job for job in JOBS if job["pids"]]
+
+
+def jobs_text():
+    update_jobs()
+    lines = []
+    for job in JOBS:
+        lines.append(f"[{job['id']}] Running {job['cmd']}\n")
+    return "".join(lines)
 
 
 def find_executable(name):
@@ -130,9 +155,10 @@ def run_pipeline(stages, background):
         os.close(r)
         os.close(w)
     if background:
-        return
+        return pids
     for pid in pids:
         os.waitpid(pid, 0)
+    return pids
 
 
 def run_single(parts):
@@ -172,6 +198,8 @@ def run_single(parts):
                 err.write(f"cd: {cmd_args[0]}: No such file or directory\n")
         elif command == "type":
             out.write(builtin_to_text("type", cmd_args))
+        elif command == "jobs":
+            out.write(jobs_text())
         else:
             path = find_executable(command)
             if path:
@@ -183,19 +211,10 @@ def run_single(parts):
             f.close()
 
 
-def reap_background():
-    try:
-        while True:
-            pid, _ = os.waitpid(-1, os.WNOHANG)
-            if pid == 0:
-                break
-    except ChildProcessError:
-        pass
-
-
 def main():
+    global NEXT_JOB_ID
     while True:
-        reap_background()
+        update_jobs()
         sys.stdout.write("$ ")
         sys.stdout.flush()
         try:
@@ -221,7 +240,11 @@ def main():
         if len(stages) == 1 and not background:
             run_single(stages[0])
         else:
-            run_pipeline(stages, background)
+            pids = run_pipeline(stages, background)
+            if background and pids:
+                cmd = " ".join(parts)
+                JOBS.append({"id": NEXT_JOB_ID, "pids": pids, "cmd": cmd})
+                NEXT_JOB_ID += 1
 
 
 if __name__ == "__main__":
